@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ular Tangga SPLDV — Premium</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827; --card:#1f2937; --accent:#22d3ee;
+    --good:#22c55e; --bad:#ef4444; --warn:#f59e0b; --text:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(135deg,#0f172a,#111827);font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;color:var(--text)}
+  header{padding:18px 22px;border-bottom:1px solid #222;display:flex;gap:14px;align-items:center;justify-content:space-between}
+  .title{font-weight:800;letter-spacing:.5px}
+  .container{max-width:1100px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+  .board-wrap{background:var(--panel);border:1px solid #222;border-radius:16px;padding:16px;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+  .sidebar{background:var(--panel);border:1px solid #222;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .grid{display:grid;grid-template-columns:repeat(10,1fr);aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid #333}
+  .cell{display:flex;align-items:center;justify-content:center;font-size:12px;position:relative;border:1px solid #1f2937}
+  .cell:nth-child(odd){background:#0b1220}
+  .cell:nth-child(even){background:#0d1526}
+  .num{position:absolute;top:4px;left:6px;font-size:10px;color:#93c5fd;opacity:.9}
+  .special{position:absolute;bottom:4px;right:6px;font-size:11px}
+  .snake{color:var(--bad)}
+  .ladder{color:var(--good)}
+  .question{color:var(--warn)}
+  .tokens{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+  .token{width:16px;height:16px;border-radius:50%;border:2px solid #00000055;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .p1{background:#ef4444}
+  .p2{background:#3b82f6}
+  .p3{background:#10b981}
+  .p4{background:#f59e0b}
+  .panel{background:var(--card);border:1px solid #2c2c2c;border-radius:12px;padding:12px}
+  .controls{display:flex;gap:10px;align-items:center;justify-content:space-between}
+  button{all:unset;background:var(--accent);color:#0b1220;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer;box-shadow:0 6px 16px rgba(34,211,238,.35)}
+  button[disabled]{opacity:.4;cursor:not-allowed}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#0b1220;border:1px solid #1f2937;font-size:12px}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;justify-content:space-between}
+  .score{font-weight:800}
+  .dice{font-size:40px}
+  .hint{opacity:.8;font-size:12px}
+  .footer{padding:10px 16px;text-align:center;color:#9ca3af}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px}
+  .modal.active{display:flex}
+  .modal-card{background:var(--card);border:1px solid #2c2c2c;border-radius:16px;max-width:640px;width:100%;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+  .modal h3{margin:0 0 8px 0}
+  input[type="text"]{width:100%;padding:10px 12px;border-radius:10px;background:#0b1220;border:1px solid #273244;color:var(--text);margin:8px 0 12px 0}
+  .kbd{background:#0b1220;border:1px solid #273244;border-radius:6px;padding:2px 6px;font-size:12px}
+  .grid-legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="title">🐍 Ular Tangga SPLDV — <span style="color:var(--accent)">Premium</span></div>
+  <div class="hint">Mode: 2 Pemain • Pertanyaan SPLDV di petak <span class="kbd">?</span></div>
+</header>
+
+<div class="container">
+  <section class="board-wrap">
+    <div id="grid" class="grid"></div>
+    <div class="grid-legend">
+      <span class="badge"><span class="snake">🐍</span> Ular</span>
+      <span class="badge"><span class="ladder">🪜</span> Tangga</span>
+      <span class="badge"><span class="question">?</span> Soal SPLDV</span>
+    </div>
+  </section>
+
+  <aside class="sidebar">
+    <div class="panel">
+      <div class="row">
+        <div>Giliran:</div>
+        <div id="turn" class="badge"><b>P1</b></div>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <div class="dice" id="dice">🎲</div>
+        <button id="roll">Lempar Dadu</button>
+      </div>
+      <div class="hint">Aturan singkat: Mendarat di petak <b>?</b> harus jawab soal SPLDV. Salah → mundur 1.</div>
+    </div>
+
+    <div class="panel list" id="scores">
+      <div class="row"><div>👤 <b id="n1">Player 1</b></div><div class="score" id="s1">Pos 1 • Benar 0</div></div>
+      <div class="row"><div>👤 <b id="n2">Player 2</b></div><div class="score" id="s2">Pos 1 • Benar 0</div></div>
+    </div>
+
+    <div class="panel list">
+      <div class="badge">Lencana: ⏱️ Speedster • 🧠 Math Whiz • 🔁 Comeback • 🍀 Lucky</div>
+      <div id="badges" class="hint">Dapatkan lencana dengan performa istimewa.</div>
+    </div>
+  </aside>
+</div>
+
+<div class="footer">© SPLDV Board — edukasi interaktif</div>
+
+<!-- Modal Soal SPLDV -->
+<div id="modal" class="modal">
+  <div class="modal-card">
+    <h3>❓ Soal SPLDV</h3>
+    <p id="qtext" style="white-space:pre-line"></p>
+    <input id="answer" type="text" placeholder="Ketik jawabanmu di sini">
+    <div class="row">
+      <button id="submit">Kirim Jawaban</button>
+      <button id="cancel" style="background:#374151;color:#d1d5db">Batal</button>
+    </div>
+    <div class="hint">Format jawaban bervariasi, contoh: <b>3,5</b> atau <b>ya</b> atau <b>3x+2y=10,x+y=6</b></div>
+  </div>
+</div>
+
+<script>
+// ---------- Game Data ----------
+const BOARD = 100;
+const SNAKES = {98:78,95:56,92:54,87:24,64:60,48:26,44:19};
+const LADDERS = {3:22,5:8,11:26,20:29,27:74,36:44,50:67,61:81,71:91};
+const QUESTION_TILES = new Set([7,12,18,23,31,37,42,49,53,58,66,72,76,84,89,96]);
+
+const state = {
+  names: ["Player 1", "Player 2"],
+  pos: [1,1],
+  correct: [0,0],
+  snakesHit: [0,0],
+  sixRow: [0,0],
+  turns: [0,0],
+  cur: 0,
+  winner: -1
+};
+
+// ---------- UI Elements ----------
+const grid = document.getElementById("grid");
+const rollBtn = document.getElementById("roll");
+const diceEl = document.getElementById("dice");
+const turnEl = document.getElementById("turn");
+const s1 = document.getElementById("s1");
+const s2 = document.getElementById("s2");
+const n1 = document.getElementById("n1");
+const n2 = document.getElementById("n2");
+
+// Modal
+const modal = document.getElementById("modal");
+const qtext = document.getElementById("qtext");
+const answer = document.getElementById("answer");
+const submit = document.getElementById("submit");
+const cancel = document.getElementById("cancel");
+
+// ---------- Helpers ----------
+function cellIndexToCoords(idx){
+  // Board numbers snake pattern from 1(bottom-left) to 100(top-left)
+  // We'll render 100 -> 1 in grid order
+  return idx;
+}
+
+function renderBoard(){
+  grid.innerHTML = "";
+  for(let i=100;i>=1;i--){
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    const num = document.createElement("div");
+    num.className = "num";
+    num.textContent = i;
+    cell.appendChild(num);
+
+    const sp = document.createElement("div");
+    sp.className = "special";
+    if(SNAKES[i]){ sp.innerHTML += '<span class="snake">🐍</span>'; }
+    if(LADDERS[i]){ sp.innerHTML += '<span class="ladder">🪜</span>'; }
+    if(QUESTION_TILES.has(i)){ sp.innerHTML += ' <span class="question">?</span>'; }
+    cell.appendChild(sp);
+
+    const tokenWrap = document.createElement("div");
+    tokenWrap.className = "tokens";
+    tokenWrap.id = "tokens-"+i;
+    cell.appendChild(tokenWrap);
+
+    grid.appendChild(cell);
+  }
+  placeTokens();
+}
+
+function placeTokens(){
+  // clear all token wraps
+  document.querySelectorAll(".tokens").forEach(el => el.innerHTML = "");
+  state.pos.forEach((p,idx)=>{
+    const el = document.getElementById("tokens-"+p);
+    const tok = document.createElement("div");
+    tok.className = "token "+(idx===0?"p1":"p2");
+    el.appendChild(tok);
+  });
+}
+
+function updateSidebar(){
+  n1.textContent = state.names[0];
+  n2.textContent = state.names[1];
+  s1.textContent = `Pos ${state.pos[0]} • Benar ${state.correct[0]}`;
+  s2.textContent = `Pos ${state.pos[1]} • Benar ${state.correct[1]}`;
+  turnEl.innerHTML = `<b>${state.cur===0?"P1":"P2"}</b>`;
+}
+
+function rand(n){ return Math.floor(Math.random()*n); }
+
+function rollDiceAnim(value, cb){
+  let t = 0;
+  const anim = setInterval(()=>{
+    diceEl.textContent = ["⚀","⚁","⚂","⚃","⚄","⚅"][rand(6)];
+    t++;
+    if(t>10){
+      clearInterval(anim);
+      diceEl.textContent = ["⚀","⚁","⚂","⚃","⚄","⚅"][value-1];
+      cb();
+    }
+  },60);
+}
+
+// ---------- SPLDV Question Engine ----------
+function genEqFromSolution(x,y){
+  let a1=rand(7)+1, b1=rand(7)+1, a2=rand(7)+1, b2=rand(7)+1;
+  while(a1*b2===a2*b1){
+    a2=rand(7)+1; b2=rand(7)+1;
+  }
+  const c1=a1*x+b1*y, c2=a2*x+b2*y;
+  return [[a1,b1,c1],[a2,b2,c2]];
+}
+
+function qSolve(){
+  const x=rand(9)+1, y=rand(9)+1;
+  const [[a1,b1,c1],[a2,b2,c2]] = genEqFromSolution(x,y);
+  return {
+    type:"pair",
+    q:`Selesaikan SPLDV dan jawab x,y (tanpa spasi)
+  ${a1}x + ${b1}y = ${c1}
+  ${a2}x + ${b2}y = ${c2}
+Jawab:`,
+    a:`${x},${y}`
+  };
+}
+
+function qCheck(){
+  const x=rand(10), y=rand(10);
+  const [[a1,b1,c1],[a2,b2,c2]] = genEqFromSolution(x,y);
+  let sx=x, sy=y, ans="ya";
+  if(Math.random()<0.4){
+    sx=x+([ -2,-1,1,2 ])[rand(4)];
+    sy=y+([ -2,-1,1,2 ])[rand(4)];
+    ans="tidak";
+  }
+  return {
+    type:"yn",
+    q:`Apakah pasangan berikut solusi SPLDV? (ya/tidak)
+  ${a1}x + ${b1}y = ${c1}
+  ${a2}x + ${b2}y = ${c2}
+Diperiksa untuk (x,y)=(${sx},${sy})
+Jawab:`,
+    a:ans
+  };
+}
+
+function qModel(){
+  const items=[["roti","susu"],["pensil","buku"],["tiket anak","tiket dewasa"],["apel","jeruk"],["kopi","teh"]];
+  const [A,B]=items[rand(items.length)];
+  const a1=rand(4)+1, b1=rand(4)+1, a2=rand(4)+1, b2=rand(4)+1;
+  const px=(rand(8)+1)*1000, py=(rand(8)+1)*1000;
+  const c1=a1*px+b1*py, c2=a2*px+b2*py;
+  return {
+    type:"eq2",
+    q:`Pemodelan: ${a1} ${A} + ${b1} ${B} seharga ${c1} rupiah.
+${a2} ${A} + ${b2} ${B} seharga ${c2} rupiah.
+Tulis SPLDV (tanpa spasi) format: ax+by=c,dx+ey=f (x=${A}, y=${B}).
+Jawab:`,
+    a:`${a1}x+${b1}y=${c1},${a2}x+${b2}y=${c2}`
+  };
+}
+
+function buildQuestion(){
+  const pick = Math.random();
+  if(pick<0.5) return qSolve();
+  if(pick<0.75) return qCheck();
+  return qModel();
+}
+
+// ---------- Turn Flow ----------
+function askQuestion(tile, onDone){
+  const q = buildQuestion();
+  modal.classList.add("active");
+  qtext.textContent = q.q;
+  answer.value = "";
+  answer.focus();
+
+  function finish(correct){
+    modal.classList.remove("active");
+    submit.removeEventListener("click", onSubmit);
+    cancel.removeEventListener("click", onCancel);
+    onDone(correct);
+  }
+  function onSubmit(){
+    const val = (answer.value||"").trim().toLowerCase();
+    let ok=false;
+    if(q.type==="pair"){
+      ok = val.replace(/\s+/g,"") === q.a;
+    }else if(q.type==="yn"){
+      ok = (q.a==="ya") ? ["ya","y"].includes(val) : ["tidak","t","no","n"].includes(val);
+    }else if(q.type==="eq2"){
+      const v = val.replace(/\s+/g,"");
+      const alt = q.a.split(",").reverse().join(",");
+      ok = (v===q.a || v===alt);
+    }
+    finish(ok);
+  }
+  function onCancel(){
+    // treat as wrong
+    finish(false);
+  }
+  submit.addEventListener("click", onSubmit);
+  cancel.addEventListener("click", onCancel);
+}
+
+function nextTurn(){
+  state.cur = (state.cur+1)%2;
+  updateSidebar();
+}
+
+function moveCurrent(dice){
+  const i = state.cur;
+  state.turns[i]++;
+  if(dice===6) state.sixRow[i]++; else state.sixRow[i]=0;
+
+  let newPos = state.pos[i] + dice;
+  if(newPos>BOARD){
+    const over = newPos - BOARD;
+    newPos = BOARD - over; // bounce back
+  }
+
+  if(SNAKES[newPos]){
+    state.snakesHit[i]++;
+    newPos = SNAKES[newPos];
+  }else if(LADDERS[newPos]){
+    newPos = LADDERS[newPos];
+  }
+
+  function finalize(){
+    state.pos[i] = newPos;
+    placeTokens();
+    updateSidebar();
+    if(state.pos[i]===BOARD){
+      state.winner = i;
+      rollBtn.disabled = true;
+      turnEl.innerHTML = `<b>🎉 ${i===0?"P1":"P2"} MENANG!</b>`;
+      awardBadges(i);
+      return;
+    }
+    // bonus turn on six else pass
+    if(dice!==6) nextTurn();
+  }
+
+  if(QUESTION_TILES.has(newPos)){
+    askQuestion(newPos, (ok)=>{
+      if(ok){
+        state.correct[i]++;
+      }else{
+        newPos = Math.max(1, newPos-1);
+      }
+      finalize();
+    });
+  }else{
+    finalize();
+  }
+}
+
+function awardBadges(i){
+  const badges = [];
+  if(state.turns[i] <= 15) badges.push("⏱️ Speedster");
+  if(state.correct[i] >= 6) badges.push("🧠 Math Whiz");
+  if(state.snakesHit[i] >= 3) badges.push("🔁 Comeback");
+  if(state.sixRow[i] >= 2) badges.push("🍀 Lucky");
+  const el = document.getElementById("badges");
+  if(badges.length){
+    el.textContent = `Lencana ${i===0?"P1":"P2"}: ` + badges.join(" • ");
+  }else{
+    el.textContent = "Belum ada lencana — coba lagi!";
+  }
+}
+
+// ---------- Init ----------
+function setupNames(){
+  const a = prompt("Nama Player 1:", "Player 1") || "Player 1";
+  const b = prompt("Nama Player 2:", "Player 2") || "Player 2";
+  state.names = [a,b];
+}
+
+renderBoard();
+setupNames();
+updateSidebar();
+
+rollBtn.addEventListener("click", ()=>{
+  if(state.winner>=0) return;
+  const dice = Math.floor(Math.random()*6)+1;
+  rollDiceAnim(dice, ()=>moveCurrent(dice));
+});
+</script>
+</body>
+</html>
